@@ -1,0 +1,42 @@
+{
+  "schema": "verifrax.host-records.v1",
+  "rule": "Byte-identical copies of files of this repository, placed where the page can read them. Change the source, then copy again.",
+  "files": [
+    {
+      "path": "records/tasks/protocol-review.json",
+      "source": "tasks/protocol-review.json",
+      "sha256": "30eb6cd4f7995c2f3d9b196254950ebbed57fa16644b17236f3fb3b3ca7bcb5a",
+      "bytes": 531
+    },
+    {
+      "path": "records/tasks/security-adversarial-review.json",
+      "source": "tasks/security-adversarial-review.json",
+      "sha256": "66c0782186bb26fe96ac616cfd5aa11aaa0d0488b1c025cd7992ee9263dbff99",
+      "bytes": 555
+    },
+    {
+      "path": "records/tasks/verifier-engineering.json",
+      "source": "tasks/verifier-engineering.json",
+      "sha256": "71ca15b5965f114d1efce680b5540773fbe0e027c3e29bc4b56db54ccd0c440c",
+      "bytes": 541
+    },
+    {
+      "path": "records/tasks/surface-frontend.json",
+      "source": "tasks/surface-frontend.json",
+      "sha256": "8421f030dd1e32df2cb8192f7a03bfcc8da8cae0808f090e7f49f97da50508e4",
+      "bytes": 533
+    },
+    {
+      "path": "records/tasks/enterprise-compliance.json",
+      "source": "tasks/enterprise-compliance.json",
+      "sha256": "0d49257dd1301f7f6467515ee05f9767515ed02d72428cb05657e34ef9ef1e1a",
+      "bytes": 543
+    },
+    {
+      "path": "records/tasks/documentation-systems.json",
+      "source": "tasks/documentation-systems.json",
+      "sha256": "36da7fafc2b9a1d6a0b0ddd094c87b7d31afdd49e2c7ee19c8cd7a38b8b28aec",
+      "bytes": 543
+    }
+  ]
+}
