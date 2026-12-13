@@ -42,6 +42,12 @@ jobs:
           rm -rf dist
           mkdir -p dist
           cp -R public/. dist/
+          cp index.html dist/index.html
+          cp 404.html dist/404.html
+          cp -R assets/. dist/assets/
+          test -f dist/assets/apply.css
+          test -f dist/assets/instrument/host.js
+          python3 .surface/vendor/scripts/system_manifest.py --check dist/assets/system
           cp CNAME dist/CNAME
           grep -Fx "apply.verifrax.net" dist/CNAME
           test -f dist/index.html
