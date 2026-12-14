@@ -1,8 +1,12 @@
 /*
  * apply.verifrax.net: what this host does.
  *
- * It takes requests in. A visitor says which paid layer of the system they want and what they need; the
- * page prepares that request as one structured object with its own fingerprint, on the visitor's device.
+ * It takes requests in. A visitor says what they want (a pilot, one paid layer, or the full system) and what
+ * they need; the page prepares that request as one structured object with its own fingerprint, on the
+ * visitor's device. The paid layers are the ones the signed snapshot names. The pilot and the full system
+ * come from the one offer every surface repeats, which names no amount of money: a price is given in a
+ * written proposal. A link from another host may say which host and layer the visitor came from; that is
+ * read from the address on the device and shown in the request before the visitor sends it.
  * It also lists the work tracks this repository publishes for people who want to contribute.
  *
  * It is intake only. It does not publish proof, verify truth, issue authority or execute anything.
@@ -13,7 +17,7 @@ import { start } from "../system/system.js";
 
 const R = "assets/instrument/records/tasks/";
 const TRACKS = ["protocol-review", "security-adversarial-review", "verifier-engineering", "surface-frontend", "enterprise-compliance", "documentation-systems"];
-const SCHEMA = "verifrax.layer-request.v1";
+const SCHEMA = "verifrax.layer-request.v2";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /* Where a request is sent: the address www.verifrax.net publishes for demo requests, in www.verifrax.net/next/verifrax.json. */
 const CONTACT = "contact@verifrax.net";
@@ -23,9 +27,11 @@ const SHORTENED = " [shortened here; the downloaded request holds all of it]";
 
 function mailHref(request, fingerprint) {
   const body = (need) => [
-    "VERIFRAX layer request",
+    "VERIFRAX request",
     "",
-    `Layer: ${request.layer.name} (${request.layer.id})`,
+    `Asks for: ${request.asks.name} (${request.asks.id})`,
+    request.about ? `About: ${request.about.name} (${request.about.id})` : null,
+    request.came_from ? `Came from: ${request.came_from}` : null,
     `Organisation: ${request.from.organisation}`,
     request.from.name ? `Name: ${request.from.name}` : null,
     request.from.email ? `Answer to: ${request.from.email}` : null,
@@ -36,7 +42,7 @@ function mailHref(request, fingerprint) {
     `Prepared: ${request.prepared_at}`,
     `Fingerprint: ${fingerprint}`
   ].filter((line) => line !== null).join("\r\n");
-  const subject = `VERIFRAX request: ${request.layer.name} [${fingerprint.slice(0, 12)}]`;
+  const subject = `VERIFRAX request: ${request.asks.name} [${fingerprint.slice(0, 12)}]`;
   const href = (need) => `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body(need))}`;
   let length = request.need.length;
   let need = request.need;
@@ -57,13 +63,37 @@ start({
     const products = snapshot.manifest ? (snapshot.manifest.enterprise_products || []).filter((p) => p.paid_layer) : [];
 
     if (products.length) {
-      const layer = h("select", { id: "layer" }, ...products.map((p) => h("option", { value: p.id }, p.name)));
-      const asked = /[#&]demo=([a-z0-9-]+)/.exec(location.hash);
-      if (asked && products.some((p) => p.id === asked[1])) layer.value = asked[1];
+      /* What can be asked for: the pilot first, then each paid layer of the signed snapshot, then all of them together. */
+      const offer = snapshot.offer || null;
+      const plain = new Map(((offer && offer.layers) || []).map((l) => [l.id, l.plain]));
+      const choices = [
+        ...(offer && offer.pilot ? [{ kind: "pilot", id: offer.pilot.id, name: offer.pilot.name, says: offer.pilot.summary }] : []),
+        ...products.map((p) => ({ kind: "layer", id: p.id, name: p.name, says: [plain.get(p.id), p.buyer_outcome].filter(Boolean).join(" ") })),
+        ...(offer && offer.full_system ? [{ kind: "full-system", id: offer.full_system.id, name: offer.full_system.name, says: offer.full_system.summary }] : [])
+      ];
+      const hosts = snapshot.manifest ? (snapshot.manifest.hosts || []).map((x) => x.host) : [];
+      const layer = h("select", { id: "layer" }, ...choices.map((c) => h("option", { value: c.id, "data-kind": c.kind }, c.name)));
       const outcome = h("p", { class: "fine", id: "layer-outcome" });
-      const describe = () => { outcome.textContent = (products.find((p) => p.id === layer.value) || {}).buyer_outcome || ""; };
+      const context = h("p", { class: "fine", id: "layer-context", hidden: true });
+      const came = { about: null, from: null };
+      const describe = () => { outcome.textContent = (choices.find((c) => c.id === layer.value) || {}).says || ""; };
+      /* The address may name what is asked for, the layer a pilot is about, and the host the visitor came from. */
+      const fromAddress = () => {
+        const part = (name) => { const m = new RegExp(`[#&]${name}=([a-z0-9.-]+)`).exec(location.hash); return m ? m[1] : null; };
+        const asked = part("demo");
+        if (asked && choices.some((c) => c.id === asked)) layer.value = asked;
+        const about = products.find((p) => p.id === part("layer")) || null;
+        const from = part("from");
+        came.about = about ? { id: about.id, name: about.name } : null;
+        came.from = from && from !== "apply.verifrax.net" && hosts.includes(from) ? from : null;
+        const said = [came.about ? `About: ${came.about.name}.` : null, came.from ? `You came from ${came.from}.` : null].filter(Boolean);
+        context.textContent = said.length ? `${said.join(" ")} Both go into the request, where you can see them before you send it.` : "";
+        context.hidden = !said.length;
+        describe();
+      };
       layer.addEventListener("change", describe);
-      describe();
+      window.addEventListener("hashchange", fromAddress);
+      fromAddress();
       const organisation = ui.field({ id: "organisation", label: "Organisation", placeholder: "Who is asking" });
       const person = ui.field({ id: "person", label: "Your name", placeholder: "Who to answer" });
       const email = ui.field({ id: "email", label: "Work email", placeholder: "name@organisation", type: "email" });
@@ -76,10 +106,12 @@ start({
         if (value.email && !EMAIL.test(value.email)) { ui.showError("That does not look like an email address. Leave it empty or correct it."); return; }
         if (value.need.length > 4000) { ui.showError("Keep what you need under 4000 characters."); return; }
         ui.showError("");
-        const product = products.find((p) => p.id === layer.value);
+        const product = choices.find((c) => c.id === layer.value);
         const request = {
           schema: SCHEMA,
-          layer: { id: product.id, name: product.name },
+          asks: { kind: product.kind, id: product.id, name: product.name },
+          ...(came.about && product.kind !== "layer" ? { about: came.about } : {}),
+          ...(came.from ? { came_from: came.from } : {}),
           from: { organisation: value.organisation, ...(value.person ? { name: value.person } : {}), ...(value.email ? { email: value.email } : {}) },
           need: value.need,
           prepared_at: new Date().toISOString()
@@ -88,16 +120,17 @@ start({
         const text = JSON.stringify(request, null, 2) + "\n";
         ui.setResult([
           ui.verdict({ kicker: product.name, word: "PREPARED, NOT SENT", tone: "self", line: "So far nothing has left your device. The request is sent only when you send it, by email, from your own mail program." }),
-          ui.facts([["Layer", product.name], ["From", value.organisation], ["Answer to", [value.person, value.email].filter(Boolean).join(", ")], ["Fingerprint", h("span", { class: "mono", id: "fact-sha256" }, fingerprint)]]),
+          ui.facts([["Asks for", product.name], ...(request.about ? [["About", request.about.name]] : []), ...(request.came_from ? [["Came from", request.came_from]] : []), ["From", value.organisation], ["Answer to", [value.person, value.email].filter(Boolean).join(", ")], ["Fingerprint", h("span", { class: "mono", id: "fact-sha256" }, fingerprint)]]),
           h("div", { class: "actions" }, ui.link("Send by email", mailHref(request, fingerprint), { primary: true, small: true, id: "send-request" }),
             ui.copyButton("Copy the request", () => text, "copy-request"),
             ui.button("Download", () => ui.download(`verifrax-request-${product.id}.json`, text), { small: true, id: "download-request" })),
           ui.note(`Sending opens your mail program with the request written out, addressed to ${CONTACT}. Nothing is sent until you send that mail.`),
           ui.code(request),
-          ui.note("The fingerprint is the SHA-256 of the request in canonical JSON. Anyone holding the request can recompute it.")
-        ], { prepared: true, sent: false, send_to: CONTACT, layer: product.id, fingerprint, request });
+          ui.note("The fingerprint is the SHA-256 of the request in canonical JSON. Anyone holding the request can recompute it."),
+          offer && offer.prices ? ui.note(offer.prices) : null
+        ], { prepared: true, sent: false, send_to: CONTACT, asks: product.id, kind: product.kind, layer: product.id, fingerprint, request });
       }
-      controls.append(h("div", { class: "field" }, h("label", { for: "layer" }, "Paid layer"), layer), outcome, organisation.el, person.el, email.el, need.el,
+      controls.append(h("div", { class: "field" }, h("label", { for: "layer" }, "What you are asking for"), layer), outcome, context, organisation.el, person.el, email.el, need.el,
         ui.row(ui.button("Prepare the request", prepare, { primary: true, id: "prepare" })));
     } else {
       controls.append(ui.note("The paid layers are named by the signed snapshot, and that could not be read here. Nothing can be prepared."));
