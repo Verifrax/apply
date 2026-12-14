@@ -5,6 +5,11 @@
   "role": "apply",
   "title": "VERIFRAX Apply",
   "description": "Terminal intake control plane for VERIFRAX. This host converts untrusted human intent into structured private review signal only. It does not publish proof, verify truth, issue authority, execute governed actions, recognize terminal truth, or assign recourse.",
+  "entry": {
+    "headline": "Tell us what you need to prove.",
+    "promise": "Choose a paid layer, a pilot or the full system, and say what you need from it. The request is prepared on your device and you send it yourself. You get a written proposal.",
+    "audience": "For anyone who has to show a customer, an auditor or an insurer what automated work did."
+  },
   "deployMode": "static-root",
   "adjacentHosts": {
     "Root": "https://www.verifrax.net",
